@@ -1,6 +1,7 @@
 /* Veloura — database seed. Re-runnable: clears core tables, then recreates
  * realistic demo data. Translatable text uses { he, ar, ru, en }.
  * Image URLs are placeholders (Unsplash) — replace via the admin panel. */
+import { randomBytes } from "node:crypto";
 import {
   PrismaClient,
   Role,
@@ -66,7 +67,12 @@ async function main() {
 
   // --- Users ------------------------------------------------------------
   const adminEmail = process.env.SEED_ADMIN_EMAIL ?? "aboadeeb10@gmail.com";
-  const adminPassword = process.env.SEED_ADMIN_PASSWORD ?? "Veloura#2026";
+  // SECURITY: this repo is public, so no password may be written here. Without
+  // SEED_ADMIN_PASSWORD a random one is generated and printed once.
+  const randomPw = () => randomBytes(12).toString("base64url");
+  const adminPassword = process.env.SEED_ADMIN_PASSWORD || randomPw();
+  const extraPasswords: Record<string, string> = {};
+  const extraPw = (email: string) => (extraPasswords[email] = randomPw());
   const hash = (pw: string) => bcrypt.hash(pw, 10);
 
   const drJubranUser = await prisma.user.create({
@@ -86,7 +92,7 @@ async function main() {
       name: "Veloura Backup Admin",
       role: Role.ADMIN,
       emailVerified: new Date(),
-      passwordHash: await hash("Veloura#2026"),
+      passwordHash: await hash(extraPw("backup-admin@veloura.local")),
     },
   });
 
@@ -96,7 +102,7 @@ async function main() {
       name: "Ling",
       role: Role.EDITOR,
       emailVerified: new Date(),
-      passwordHash: await hash("Veloura#2026"),
+      passwordHash: await hash(extraPw("ling@veloura.local")),
     },
   });
 
@@ -106,9 +112,12 @@ async function main() {
       name: "Marian Jbarin",
       role: Role.EDITOR,
       emailVerified: new Date(),
-      passwordHash: await hash("Veloura#2026"),
+      passwordHash: await hash(extraPw("marian@veloura.local")),
     },
   });
+
+  if (!process.env.SEED_ADMIN_PASSWORD) console.log(`Admin ${adminEmail} password: ${adminPassword}`);
+  for (const [e, pw] of Object.entries(extraPasswords)) console.log(`${e} password: ${pw}`);
 
   // --- Clinics ----------------------------------------------------------
   const haifa = await prisma.clinic.create({
